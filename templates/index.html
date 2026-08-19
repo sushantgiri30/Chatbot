@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>chat</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #000;
+      color: #fff;
+      font-family: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Menlo, monospace;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid #fff;
+      font-size: 18px;
+    }
+
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 19px;
+      line-height: 1.6;
+    }
+
+    .msg {
+      max-width: 72%;
+      padding: 12px 16px;
+      border: 1px solid #fff;
+      border-radius: 8px;
+      animation: fade .3s ease;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .user { align-self: flex-end; }
+    .bot  { align-self: flex-start; }
+    .typing::after { content: "▍"; animation: blink .8s infinite; }
+
+    footer {
+      display: flex;
+      gap: 10px;
+      padding: 16px 24px;
+      border-top: 1px solid #fff;
+    }
+
+    input {
+      flex: 1;
+      background: transparent;
+      border: 1px solid #fff;
+      color: #fff;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 18px;
+      outline: none;
+    }
+
+    button {
+      background: #fff;
+      color: #000;
+      border: none;
+      padding: 12px 20px;
+      font-family: inherit;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    #newchat {
+      background: none;
+      color: #fff;
+      border: 1px solid #fff;
+      padding: 8px 14px;
+      font-size: 15px;
+    }
+    #newchat:hover { background: #fff; color: #000; }
+
+    #web {
+      background: none;
+      color: #fff;
+      border: 1px solid #fff;
+      padding: 12px 14px;
+      font-size: 15px;
+      white-space: nowrap;
+    }
+    #web.on { background: #fff; color: #000; }
+
+    @keyframes fade  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+  </style>
+</head>
+
+<body>
+  <header>
+    <b>◆ chat</b>
+    <button id="newchat">+ new chat</button>
+  </header>
+
+  <div id="chat"></div>
+
+  <footer>
+    <button id="web" class="on">web</button>
+    <input id="in" placeholder="type here..." autocomplete="off">
+    <button id="send">send</button>
+  </footer>
+
+  <script>
+    const chat  = document.getElementById("chat");
+    const input = document.getElementById("in");
+    const send  = document.getElementById("send");
+    const web   = document.getElementById("web");
+
+    // Toggle web search on/off
+    web.onclick = () => web.classList.toggle("on");
+
+    // Clear the conversation
+    document.getElementById("newchat").onclick = () => {
+      chat.innerHTML = "";
+      input.value = "";
+      input.focus();
+    };
+
+    // Append a message bubble and scroll to it
+    function add(text, cls) {
+      const bubble = document.createElement("div");
+      bubble.className = "msg " + cls;
+      bubble.textContent = text;
+      chat.appendChild(bubble);
+      chat.scrollTop = chat.scrollHeight;
+      return bubble;
+    }
+
+    // Send a message and stream the reply token-by-token
+    async function sendMsg() {
+      const message = input.value.trim();
+      if (!message) return;
+
+      input.value = "";
+      add(message, "user");
+      const bubble = add("", "bot");
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: message,
+          use_web: web.classList.contains("on")
+        })
+      });
+
+      const decoder = new TextDecoder();
+      const reader = res.body.getReader();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        for (const line of decoder.decode(value).split("\n")) {
+          if (!line.startsWith("data: ")) continue;
+          const data = line.slice(6);
+          if (data === "[DONE]") continue;
+          bubble.textContent += JSON.parse(data).token;
+          chat.scrollTop = chat.scrollHeight;
+        }
+      }
+    }
+
+    send.onclick = () => sendMsg();
+    input.addEventListener("keydown", e => { if (e.key === "Enter") sendMsg(); });
+  </script>
+</body>
+</html>
