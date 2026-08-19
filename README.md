@@ -1,4 +1,6 @@
-# ◆ chat
+# ◆ chatbot
+
+
 
 A minimal, black-and-white chatbot that runs fully on your machine.
 
