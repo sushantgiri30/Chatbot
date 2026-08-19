@@ -13,7 +13,7 @@ from flask import Flask, Response, render_template, request
 
 urllib3.disable_warnings()
 
-# ── Configuration ──────────────────────────────────────────────────────────
+# Configuration 
 OLLAMA_API = "http://localhost:11434/api/chat"
 MODEL = "qwen3:4b"
 WEB_RESULTS = 3
@@ -22,7 +22,7 @@ PAGE_TIMEOUT = 10
 app = Flask(__name__)
 
 
-# ── Web search ─────────────────────────────────────────────────────────────
+# web search
 def search(query: str, n: int = WEB_RESULTS) -> str:
     """Search the web and return readable text from the top pages.
 
@@ -80,7 +80,7 @@ def _extract_text(html: str, tags: str, limit: int) -> str:
     return re.sub(r"\s+", " ", text).strip()[:limit]
 
 
-# ── Routes ─────────────────────────────────────────────────────────────────
+# Routes
 @app.route("/")
 def index():
     return render_template("index.html")
